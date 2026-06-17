@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TrustAI Scan — Demo (protótipo técnico)</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c232d; --border:#2d333b;
+    --txt:#e6edf3; --muted:#8b949e; --accent:#2f81f7; --accent2:#3fb950;
+    --warn:#d29922; --danger:#f85149; --mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.5}
+  header{padding:18px 24px;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;gap:14px;background:var(--panel)}
+  .logo{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,#2f81f7,#3fb950);
+    display:grid;place-items:center;font-weight:800;color:#0d1117}
+  header h1{font-size:17px;margin:0}
+  header .sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+  .badge{margin-left:auto;font-size:11px;color:var(--accent);border:1px solid var(--accent);
+    padding:3px 9px;border-radius:20px}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px;display:grid;
+    grid-template-columns:1fr 1fr;gap:18px}
+  .full{grid-column:1 / -1}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);
+    margin:0 0 14px}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
+  input,select,textarea{width:100%;background:var(--panel2);border:1px solid var(--border);
+    color:var(--txt);border-radius:8px;padding:9px 11px;font-size:13.5px;font-family:inherit}
+  textarea{resize:vertical;min-height:54px}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+  button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 16px;
+    font-size:13.5px;font-weight:600;cursor:pointer}
+  button:hover{filter:brightness(1.08)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.ghost{background:transparent;border:1px solid var(--border);color:var(--txt)}
+  button.ok{background:var(--accent2)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+  .chip{font-size:11.5px;background:var(--panel2);border:1px solid var(--border);
+    padding:5px 9px;border-radius:18px;cursor:pointer;color:var(--muted);font-family:var(--mono)}
+  .chip:hover{border-color:var(--accent);color:var(--txt)}
+  .row{display:flex;gap:10px;align-items:center}
+  .muted{color:var(--muted)}
+  .small{font-size:12px}
+  .hidden{display:none}
+  /* scan progress */
+  .steps{margin-top:14px;font-family:var(--mono);font-size:12.5px}
+  .step{display:flex;align-items:center;gap:9px;padding:4px 0;color:var(--muted)}
+  .step .dot{width:8px;height:8px;border-radius:50%;background:var(--border);flex:none}
+  .step.done{color:var(--txt)} .step.done .dot{background:var(--accent2)}
+  .step.active{color:var(--accent)} .step.active .dot{background:var(--accent);
+    box-shadow:0 0 0 4px rgba(47,129,247,.18)}
+  /* identification */
+  .kv{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;font-size:13px}
+  .kv div:nth-child(odd){color:var(--muted)}
+  .pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:6px;
+    background:var(--panel2);border:1px solid var(--border);font-family:var(--mono)}
+  /* risk gauge */
+  .risk{display:flex;align-items:center;gap:16px;margin:6px 0 12px}
+  .gauge{--v:0;--c:var(--accent);width:84px;height:84px;border-radius:50%;flex:none;
+    background:conic-gradient(var(--c) calc(var(--v)*1%),var(--border) 0);
+    display:grid;place-items:center}
+  .gauge::after{content:'';width:64px;height:64px;border-radius:50%;background:var(--panel)}
+  .gauge .num{position:absolute;font-weight:800;font-size:22px}
+  .gaugewrap{position:relative;display:grid;place-items:center}
+  .factors{font-size:12.5px;display:grid;gap:5px}
+  .factors .f{display:flex;justify-content:space-between;gap:10px}
+  .tag{font-size:11px;font-family:var(--mono);background:rgba(210,153,34,.13);
+    color:var(--warn);border:1px solid rgba(210,153,34,.4);padding:1px 7px;border-radius:6px;margin-right:5px}
+  .statusline{margin-top:6px;font-size:12px}
+  .st{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:6px}
+  .st.pending{background:rgba(210,153,34,.13);color:var(--warn);border:1px solid rgba(210,153,34,.4)}
+  .st.active{background:rgba(63,185,80,.13);color:var(--accent2);border:1px solid rgba(63,185,80,.4)}
+  /* api panel */
+  pre{background:#0a0e14;border:1px solid var(--border);border-radius:8px;padding:12px;
+    overflow:auto;font-family:var(--mono);font-size:12px;margin:6px 0 0;max-height:280px}
+  .method{font-family:var(--mono);font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px}
+  .method.post{background:rgba(47,129,247,.15);color:var(--accent)}
+  .method.patch{background:rgba(210,153,34,.15);color:var(--warn)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
+  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+  td.r{font-family:var(--mono);font-weight:700}
+  .empty{color:var(--muted);font-size:13px;padding:14px 0;text-align:center}
+  .tabbtns{display:flex;gap:6px;margin-bottom:10px}
+  .tabbtns button{background:transparent;border:1px solid var(--border);color:var(--muted);
+    padding:5px 12px;font-size:12px}
+  .tabbtns button.sel{color:var(--txt);border-color:var(--accent)}
+  @media(max-width:820px){.wrap{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">T</div>
+  <div>
+    <h1>TrustAI <span class="muted">Scan</span></h1>
+    <div class="sub">Demonstração do produto · dados sintéticos · nenhuma rede/endpoint real é tocado</div>
+  </div>
+  <div class="badge">Amostra · identificação + classificação</div>
+</header>
+
+<div class="wrap">
+
+  <!-- SCAN -->
+  <section class="card">
+    <h2>1 · Passar o scan na porta do endpoint</h2>
+    <label>Endpoint do agente</label>
+    <div class="row">
+      <input id="endpoint" placeholder="ex.: https://support-bot.internal:443" />
+      <button id="scanBtn" style="flex:none">Passar scan</button>
+    </div>
+    <div class="chips" id="examples"></div>
+    <div class="steps hidden" id="steps"></div>
+  </section>
+
+  <!-- IDENTIFICATION -->
+  <section class="card">
+    <h2>2 · Identificação</h2>
+    <div id="idEmpty" class="empty">Aguardando scan…</div>
+    <div id="idBody" class="hidden">
+      <div class="kv" id="idKv"></div>
+    </div>
+  </section>
+
+  <!-- CLASSIFICATION -->
+  <section class="card full">
+    <h2>3 · Classificação</h2>
+    <div id="clEmpty" class="empty">A classificação aparece após o scan identificar um agente.</div>
+    <div id="clBody" class="hidden">
+      <div class="wrap" style="padding:0;gap:18px">
+        <div>
+          <label>Índice de risco (0–100)</label>
+          <div class="risk">
+            <div class="gaugewrap"><div class="gauge" id="gauge"></div><div class="num" id="riskNum">0</div></div>
+            <div class="factors" id="factors"></div>
+          </div>
+          <label>Descrição (auto, editável)</label>
+          <textarea id="f_desc"></textarea>
+          <div class="statusline">Status: <span class="st pending" id="statusBadge">PENDING_CLASSIFICATION</span></div>
+        </div>
+        <div>
+          <div class="small muted" style="margin-bottom:4px">Campos completados pelo <b>owner</b>:</div>
+          <label>Proprietário (owner) *</label>
+          <input id="f_owner" placeholder="ex.: ana.silva@empresa.com" />
+          <label>Área responsável *</label>
+          <select id="f_area">
+            <option value="">— selecione —</option>
+            <option>Marketing</option><option>Atendimento / CX</option>
+            <option>Financeiro</option><option>Engenharia / DevOps</option>
+            <option>RH</option><option>Segurança da Informação</option><option>Jurídico</option>
+          </select>
+          <label>Características adicionais (tags, separadas por vírgula)</label>
+          <input id="f_attrs" placeholder="ex.: acessa-CRM, fila-prioritária" />
+          <div class="row" style="margin-top:16px">
+            <button id="registerBtn" class="ok" disabled>Registrar no inventário</button>
+            <span class="small muted">owner + área são obrigatórios para atestar</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- API CONTRACT -->
+  <section class="card full">
+    <h2 style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <span>4 · Detalhes técnicos — contrato da API <span class="muted" style="text-transform:none;letter-spacing:0">(opcional)</span></span>
+      <button id="apiToggle" class="ghost" style="font-size:11px;padding:5px 11px">Mostrar</button>
+    </h2>
+    <div id="apiContent" class="hidden">
+    <div class="tabbtns">
+      <button data-tab="last" class="sel">Última chamada</button>
+      <button data-tab="spec">Especificação</button>
+    </div>
+    <div id="tab-last">
+      <div id="apiEmpty" class="empty">As chamadas à API aparecem aqui conforme você opera a demo.</div>
+      <div id="apiBody" class="hidden">
+        <div class="row small" style="gap:8px"><span class="method post" id="apiMethod">POST</span>
+          <span class="muted" id="apiUrl" style="font-family:var(--mono)"></span></div>
+        <div class="small muted" style="margin-top:10px">Request</div>
+        <pre id="apiReq"></pre>
+        <div class="small muted" style="margin-top:8px">Response</div>
+        <pre id="apiRes"></pre>
+      </div>
+    </div>
+    <div id="tab-spec" class="hidden">
+<pre>TrustAI Scan — API v1 (protótipo)
+
+POST /v1/scan
+  req:  { "endpoint": "&lt;uri&gt;" }
+  res:  { "agent_id", "identification": {...}, "classification": {...} }
+        # classification.status = "PENDING_CLASSIFICATION"
+        # owner e responsible_area vêm null (completados pelo owner)
+
+PATCH /v1/agents/{agent_id}/classification
+  req:  { "owner", "responsible_area", "description", "attributes": [..] }
+  res:  { ...agent, "classification": { "status": "REGISTERED_ACTIVE" } }
+        # ateste único — fluxo do MVP para aqui (não há monitoramento contínuo)
+
+GET /v1/inventory
+  res:  { "agents": [ ...registered ] }
+
+Fora do MVP (Fase 2 = TrustAI SOC): monitoramento + alerta ao SOC.</pre>
+    </div>
+    </div>
+  </section>
+
+  <!-- INVENTORY -->
+  <section class="card full">
+    <h2>5 · Inventário centralizado <span class="muted" id="invCount"></span></h2>
+    <div id="invEmpty" class="empty">Nenhum agente registrado ainda. Complete uma classificação e registre.</div>
+    <table id="invTable" class="hidden">
+      <thead><tr><th>Agente</th><th>Owner</th><th>Área</th><th>Framework</th><th>Risco</th><th>Status</th></tr></thead>
+      <tbody id="invBody"></tbody>
+    </table>
+  </section>
+
+</div>
+
+<script>
+// ---------- Mock API (camada que o build real substituirá por HTTP) ----------
+const SYNTHETIC = {
+  "https://support-bot.internal:443": {
+    description:"Assistente de atendimento ao cliente que responde tickets e consulta o CRM.",
+    framework:"LangGraph", protocol:"OpenAI-compatible",
+    factors:{ data_sensitivity:"high", autonomy:"medium", compliance_flags:["LGPD","PII"] }
+  },
+  "mcp://meta-marketing:8080": {
+    description:"Agente de campanhas de marketing que gera e publica conteúdo em canais externos.",
+    framework:"Custom MCP", protocol:"MCP",
+    factors:{ data_sensitivity:"medium", autonomy:"high", compliance_flags:["LGPD"] }
+  },
+  "https://finance-reconciler.internal:8443": {
+    description:"Agente de conciliação financeira com acesso a sistemas de pagamento.",
+    framework:"CrewAI", protocol:"OpenAI-compatible",
+    factors:{ data_sensitivity:"high", autonomy:"high", compliance_flags:["SOX","PII"] }
+  },
+  "grpc://devops-copilot:50051": {
+    description:"Copiloto de DevOps que executa ações de infraestrutura e CI/CD.",
+    framework:"AutoGen", protocol:"gRPC",
+    factors:{ data_sensitivity:"low", autonomy:"high", compliance_flags:[] }
+  }
+};
+const FW=["LangGraph","CrewAI","AutoGen","Custom MCP","Google ADK"];
+const PR=["MCP","OpenAI-compatible","A2A","gRPC"];
+const SENS=["low","medium","high"];
+
+function riskFromFactors(f){
+  const s={low:10,medium:25,high:40}[f.data_sensitivity];
+  const a={low:10,medium:22,high:35}[f.autonomy];
+  const c=Math.min(f.compliance_flags.length*9,25);
+  return Math.min(100, s + a + c + 5);
+}
+function genFingerprint(ep){ // determinístico p/ o mesmo endpoint
+  let h=0; for(const ch of ep) h=(h*31+ch.charCodeAt(0))>>>0;
+  return "fp_"+h.toString(16).padStart(8,"0");
+}
+function idFromEp(ep){ return "agt_"+genFingerprint(ep).slice(3,11); }
+
+const TrustAIScanAPI = {
+  scan(endpoint){
+    return new Promise(res=>{
+      const known = SYNTHETIC[endpoint];
+      const seed = parseInt(genFingerprint(endpoint).slice(3),16);
+      const data = known || {
+        description:"Agente de IA não catalogado, detectado no endpoint informado.",
+        framework: FW[seed%FW.length], protocol: PR[(seed>>2)%PR.length],
+        factors:{ data_sensitivity:SENS[seed%3], autonomy:SENS[(seed>>3)%3],
+          compliance_flags: (seed%2? ["LGPD"]:[]) }
+      };
+      const agent_id = idFromEp(endpoint);
+      setTimeout(()=>res({
+        agent_id,
+        identification:{
+          endpoint, detected:true, framework:data.framework, protocol:data.protocol,
+          fingerprint:genFingerprint(endpoint), catalogued: !!known,
+          first_seen:new Date().toISOString()
+        },
+        classification:{
+          description:data.description, owner:null, responsible_area:null,
+          risk_index:riskFromFactors(data.factors), risk_factors:data.factors,
+          attributes:[], status:"PENDING_CLASSIFICATION"
+        }
+      }), 900);
+    });
+  },
+  registerClassification(agent_id, patch, base){
+    return new Promise(res=>{
+      const merged = {...base, classification:{
+        ...base.classification, ...patch, status:"REGISTERED_ACTIVE",
+        registered_at:new Date().toISOString()
+      }};
+      setTimeout(()=>res(merged), 450);
+    });
+  }
+};
+
+// ---------- UI ----------
+const $=s=>document.querySelector(s);
+let current=null;            // resposta atual do scan
+const inventory=[];
+const SCAN_STEPS=["Conectando ao endpoint…","Fingerprinting do protocolo…",
+  "Identificando framework do agente…","Classificando (descrição + fatores)…",
+  "Calculando índice de risco…"];
+
+// exemplos
+$("#examples").innerHTML = Object.keys(SYNTHETIC).map(e=>`<span class="chip" data-ep="${e}">${e}</span>`).join("")
+  + `<span class="chip" data-ep="https://unknown-svc.internal:9000">https://unknown-svc.internal:9000</span>`;
+$("#examples").addEventListener("click",e=>{
+  if(e.target.dataset.ep){ $("#endpoint").value=e.target.dataset.ep; }
+});
+
+$("#scanBtn").addEventListener("click",runScan);
+$("#endpoint").addEventListener("keydown",e=>{ if(e.key==="Enter") runScan(); });
+
+async function runScan(){
+  const ep=$("#endpoint").value.trim();
+  if(!ep){ $("#endpoint").focus(); return; }
+  $("#scanBtn").disabled=true;
+  // reset
+  $("#idBody").classList.add("hidden"); $("#idEmpty").classList.remove("hidden");
+  $("#clBody").classList.add("hidden"); $("#clEmpty").classList.remove("hidden");
+  // steps animation
+  const stepsEl=$("#steps"); stepsEl.classList.remove("hidden");
+  stepsEl.innerHTML=SCAN_STEPS.map((s,i)=>`<div class="step" id="s${i}"><span class="dot"></span>${s}</div>`).join("");
+  showApi("POST","/v1/scan",{endpoint:ep},null);
+  for(let i=0;i<SCAN_STEPS.length;i++){
+    $("#s"+i).classList.add("active");
+    await wait(360);
+    $("#s"+i).classList.remove("active"); $("#s"+i).classList.add("done");
+  }
+  const r=await TrustAIScanAPI.scan(ep);
+  current=r;
+  showApi("POST","/v1/scan",{endpoint:ep},r);
+  renderIdentification(r);
+  renderClassification(r);
+  $("#scanBtn").disabled=false;
+}
+
+function renderIdentification(r){
+  const i=r.identification;
+  $("#idEmpty").classList.add("hidden"); $("#idBody").classList.remove("hidden");
+  $("#idKv").innerHTML=`
+    <div>agent_id</div><div><span class="pill">${r.agent_id}</span></div>
+    <div>Endpoint</div><div>${i.endpoint}</div>
+    <div>Detectado</div><div>${i.detected?"✅ sim":"—"} ${i.catalogued?'<span class="pill">conhecido</span>':'<span class="pill">novo</span>'}</div>
+    <div>Framework</div><div>${i.framework}</div>
+    <div>Protocolo</div><div><span class="pill">${i.protocol}</span></div>
+    <div>Fingerprint</div><div><span class="pill">${i.fingerprint}</span></div>`;
+}
+
+function renderClassification(r){
+  const c=r.classification;
+  $("#clEmpty").classList.add("hidden"); $("#clBody").classList.remove("hidden");
+  // gauge
+  const v=c.risk_index, col = v>=70?"var(--danger)":v>=45?"var(--warn)":"var(--accent2)";
+  const g=$("#gauge"); g.style.setProperty("--v",v); g.style.setProperty("--c",col);
+  $("#riskNum").textContent=v; $("#riskNum").style.color=col;
+  const f=c.risk_factors;
+  $("#factors").innerHTML=`
+    <div class="f"><span class="muted">data_sensitivity</span><b>${f.data_sensitivity}</b></div>
+    <div class="f"><span class="muted">autonomy</span><b>${f.autonomy}</b></div>
+    <div class="f"><span class="muted">compliance_flags</span><span>${
+      f.compliance_flags.length? f.compliance_flags.map(x=>`<span class="tag">${x}</span>`).join("") : '<span class="muted">—</span>'}</span></div>`;
+  $("#f_desc").value=c.description;
+  $("#f_owner").value=""; $("#f_area").value=""; $("#f_attrs").value="";
+  setStatus("PENDING_CLASSIFICATION");
+  validate();
+}
+
+["#f_owner","#f_area"].forEach(s=>$(s).addEventListener("input",validate));
+function validate(){
+  const ok=$("#f_owner").value.trim() && $("#f_area").value;
+  $("#registerBtn").disabled=!ok;
+}
+function setStatus(s){
+  const b=$("#statusBadge"); b.textContent=s;
+  b.className="st "+(s==="REGISTERED_ACTIVE"?"active":"pending");
+}
+
+$("#registerBtn").addEventListener("click",async ()=>{
+  if(!current) return;
+  $("#registerBtn").disabled=true;
+  const patch={
+    owner:$("#f_owner").value.trim(),
+    responsible_area:$("#f_area").value,
+    description:$("#f_desc").value.trim(),
+    attributes:$("#f_attrs").value.split(",").map(x=>x.trim()).filter(Boolean)
+  };
+  showApi("PATCH",`/v1/agents/${current.agent_id}/classification`,patch,null);
+  const merged=await TrustAIScanAPI.registerClassification(current.agent_id,patch,current);
+  showApi("PATCH",`/v1/agents/${current.agent_id}/classification`,patch,merged);
+  setStatus("REGISTERED_ACTIVE");
+  upsertInventory(merged);
+});
+
+function upsertInventory(a){
+  const i=inventory.findIndex(x=>x.agent_id===a.agent_id);
+  if(i>=0) inventory[i]=a; else inventory.push(a);
+  renderInventory();
+}
+function renderInventory(){
+  if(!inventory.length){ $("#invTable").classList.add("hidden"); $("#invEmpty").classList.remove("hidden"); return;}
+  $("#invEmpty").classList.add("hidden"); $("#invTable").classList.remove("hidden");
+  $("#invCount").textContent=`(${inventory.length})`;
+  $("#invBody").innerHTML=inventory.map(a=>{
+    const c=a.classification,v=c.risk_index;
+    const col=v>=70?"var(--danger)":v>=45?"var(--warn)":"var(--accent2)";
+    return `<tr>
+      <td><span class="pill">${a.agent_id}</span><br><span class="small muted">${a.identification.endpoint}</span></td>
+      <td>${c.owner}</td><td>${c.responsible_area}</td><td>${a.identification.framework}</td>
+      <td class="r" style="color:${col}">${v}</td>
+      <td><span class="st active">REGISTERED_ACTIVE</span></td></tr>`;
+  }).join("");
+}
+
+// API panel
+function showApi(method,url,req,res){
+  $("#apiEmpty").classList.add("hidden"); $("#apiBody").classList.remove("hidden");
+  const m=$("#apiMethod"); m.textContent=method; m.className="method "+method.toLowerCase();
+  $("#apiUrl").textContent=url;
+  $("#apiReq").textContent=JSON.stringify(req,null,2);
+  $("#apiRes").textContent=res?JSON.stringify(res,null,2):"// aguardando resposta…";
+}
+document.querySelectorAll(".tabbtns button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll(".tabbtns button").forEach(x=>x.classList.remove("sel"));
+  b.classList.add("sel");
+  $("#tab-last").classList.toggle("hidden",b.dataset.tab!=="last");
+  $("#tab-spec").classList.toggle("hidden",b.dataset.tab!=="spec");
+}));
+$("#apiToggle").addEventListener("click",()=>{
+  const hidden=$("#apiContent").classList.toggle("hidden");
+  $("#apiToggle").textContent=hidden?"Mostrar":"Ocultar";
+});
+
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+</script>
+</body>
+</html>
